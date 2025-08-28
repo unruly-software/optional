@@ -1,4 +1,4 @@
-import {describe, it, expect} from 'vitest'
+import {describe, it, expect, expectTypeOf} from 'vitest'
 import {AbsentOptional, Optional, PresentOptional} from "../src";
 import {AsyncOptional, PresentAsyncOptional} from "../src/AsyncOptional";
 import {Result} from "@unruly-software/result";
@@ -303,4 +303,172 @@ describe("Async Optional", function () {
 
     expect(result).toEqual(1);
   });
+
+  it('handles invocation', async () => {
+    const fromSync = Optional.invoke(() => 'a');
+    expect(fromSync).toEqual(Optional.of('a'));
+    const fromAsync = await AsyncOptional.invoke(async () => 'a');
+    expect(await fromAsync).toEqual(Optional.of('a'));
+
+
+
+  })
 });
+
+declare const value: string | null
+declare const func: () => typeof value
+declare const promise: Promise<typeof value>
+declare const asyncFunc: () => typeof promise
+
+declare const expectedAsync: AsyncOptional<string>
+declare const expected: Optional<string>
+
+declare const stringOrNumberAsync: AsyncOptional<string | number>
+declare const stringOrNumber: Optional<string | number>
+
+declare const obj: {present: string, maybe?: number | null}
+
+class User {
+  constructor(private userId: string) {}
+}
+
+describe('type tests', () => {
+
+
+  // Go through each of the tests above and ensure the types are as expected
+  it.skip('should infer types correctly', async () => {
+    // empty
+    expectTypeOf(AsyncOptional.empty<string>()).toEqualTypeOf<AsyncOptional<string>>()
+    expectTypeOf(Optional.empty<string>()).toEqualTypeOf<Optional<string>>()
+
+    // invoke
+    expectTypeOf(AsyncOptional.invoke(asyncFunc)).toEqualTypeOf(expectedAsync)
+    expectTypeOf(Optional.invoke(func)).toEqualTypeOf(expected)
+
+    // of
+    expectTypeOf(AsyncOptional.of(promise)).toEqualTypeOf(expectedAsync)
+    expectTypeOf(Optional.of(value)).toEqualTypeOf(expected)
+
+    // map
+    expectTypeOf(expectedAsync.map(v => v.length)).toEqualTypeOf<AsyncOptional<number>>()
+    expectTypeOf(expected.map(v => v.length)).toEqualTypeOf<Optional<number>>()
+
+    // orGet
+    expectTypeOf(expectedAsync.orGet(() => 1)).toEqualTypeOf<Promise<string | number>>()
+    expectTypeOf(expected.orGet(() => 1)).toEqualTypeOf<string | number>()
+
+
+    // flatMap
+    expectTypeOf(expectedAsync.mapAsync(async v => v.length)).toEqualTypeOf<AsyncOptional<number>>()
+    expectTypeOf(expected.mapAsync(async v => v.length)).toEqualTypeOf<AsyncOptional<number>>()
+
+    // Promise handling
+    expectTypeOf(await expectedAsync).toEqualTypeOf<Optional<string>>()
+    expectTypeOf(await expected).toEqualTypeOf<Optional<string>>()
+    expectedAsync.then((a) => {
+      expectTypeOf(a).toEqualTypeOf<Optional<string>>()
+      return a
+    }, (b) => {
+      expectTypeOf(b).toEqualTypeOf<any>()
+    })
+
+
+    // instanceOf
+    expectTypeOf(expectedAsync.instanceOf(User)).toEqualTypeOf<AsyncOptional<User>>()
+    expectTypeOf(expected.instanceOf(User)).toEqualTypeOf<Optional<User>>()
+
+    // tap
+    expectTypeOf(expectedAsync.tap(v => v.length)).toEqualTypeOf<AsyncOptional<string>>()
+    expectTypeOf(expected.tap(v => v.length)).toEqualTypeOf<Optional<string>>
+
+    // tapAsync
+    expectTypeOf(expectedAsync.tapAsync(async v => v.length)).toEqualTypeOf<AsyncOptional<string>>()
+    expectTypeOf(expected.tapAsync(async v => v.length)).toEqualTypeOf<AsyncOptional<string>>
+
+
+
+    // zip
+    expectTypeOf(expectedAsync.zip(
+      AsyncOptional.of(Promise.resolve('a' as const)),
+      Optional.of('b' as const),
+      Promise.resolve(Optional.of('c' as const))
+    )).toEqualTypeOf<AsyncOptional<[string, 'a', 'b', 'c']>>()
+    expectTypeOf(expected.zip(
+      Optional.of('a' as const),
+      Optional.of('b' as const),
+      Optional.of('c' as const)
+    )).toEqualTypeOf<Optional<[string, 'a', 'b', 'c']>>()
+
+
+    // defaultTo
+    expectTypeOf(expectedAsync.defaultTo(1)).toEqualTypeOf<AsyncOptional<string | number>>()
+    expectTypeOf(expected.defaultTo(1)).toEqualTypeOf<PresentOptional<string> | PresentOptional<number>>()
+
+    // defaultGet
+    expectTypeOf(expectedAsync.defaultGet(() => 1)).toEqualTypeOf<AsyncOptional<string | number>>()
+    expectTypeOf(expected.defaultGet(() => 1)).toEqualTypeOf<PresentOptional<string> | PresentOptional<number>>()
+
+    // defaultGetFlatAsync
+    expectTypeOf(expectedAsync.defaultGetAsync(async () => 1)).toEqualTypeOf<AsyncOptional<string | number>>()
+    expectTypeOf(expected.defaultGetAsync(async () => 1)).toEqualTypeOf<AsyncOptional<string | number>>()
+
+    // expectTypeOf(expected.defaultGetFlatAsync(async () => Optional.of(1))).toEqualTypeOf<AsyncOptional<string | number>>()
+
+
+
+    // filter
+    expectTypeOf(expectedAsync.filter(v => v.length > 1)).toEqualTypeOf<AsyncOptional<string>>()
+    expectTypeOf(expected.filter(v => v.length > 1)).toEqualTypeOf<Optional<string>>()
+
+    // filter predicate
+    expectTypeOf(expectedAsync.filter((v): v is 'a' => v.length === 5)).toEqualTypeOf<AsyncOptional<'a'>>()
+    expectTypeOf(expected.filter((v): v is 'a' => v.length === 5)).toEqualTypeOf<Optional<'a'>>()
+
+    // filterNot
+    expectTypeOf(expectedAsync.filterNot(v => v.length > 1)).toEqualTypeOf<AsyncOptional<string>>()
+    expectTypeOf(expected.filterNot(v => v.length > 1)).toEqualTypeOf<Optional<string>>()
+
+    //filterNotPredicate
+    expectTypeOf(stringOrNumberAsync.filterNot((v): v is number => typeof v === 'number')).toEqualTypeOf<AsyncOptional<string>>()
+    expectTypeOf(stringOrNumber.filterNot((v): v is number => typeof v === 'number')).toEqualTypeOf<Optional<string>>()
+
+
+    // pick
+    expectTypeOf(AsyncOptional.of(Promise.resolve(obj)).pick('present')).toEqualTypeOf<AsyncOptional<string>>()
+    expectTypeOf(Optional.of(obj).pick('present')).toEqualTypeOf<Optional<string>>()
+
+    // pick with maybe
+    expectTypeOf(AsyncOptional.of(Promise.resolve(obj)).pick('maybe')).toEqualTypeOf<AsyncOptional<number>>()
+    expectTypeOf(Optional.of(obj).pick('maybe')).toEqualTypeOf<Optional<number>>()
+
+
+    // flatMap
+    expectTypeOf(expectedAsync.flatMap(v => Optional.of(v.length))).toEqualTypeOf<AsyncOptional<number>>()
+    expectTypeOf(expected.flatMap(v => Optional.of(v.length))).toEqualTypeOf<Optional<number>>()
+
+    // flatMapAsync
+    expectTypeOf(expectedAsync.flatMapAsync(async v => Optional.of(v.length))).toEqualTypeOf<AsyncOptional<number>>()
+    expectTypeOf(expected.flatMapAsync(async v => Optional.of(v.length))).toEqualTypeOf<AsyncOptional<number>>()
+    expectTypeOf(expected.flatMapAsync(v => AsyncOptional.of(Promise.resolve(v.length)))).toEqualTypeOf<AsyncOptional<number>>()
+    expectTypeOf(expectedAsync.flatMapAsync(v => AsyncOptional.of(Promise.resolve(v.length)))).toEqualTypeOf<AsyncOptional<number>>()
+
+    // orElse
+    expectTypeOf(await expectedAsync.orElse(2)).toEqualTypeOf<string | number>()
+    expectTypeOf(expected.orElse(2)).toEqualTypeOf<string | number>()
+
+    // orThrow
+    expectTypeOf(await expectedAsync.orThrow(() => new Error('no'))).toEqualTypeOf<string>()
+    expectTypeOf(expected.orThrow(() => new Error('no'))).toEqualTypeOf<string>()
+
+    // toArray
+    expectTypeOf(await expectedAsync.toArray()).toEqualTypeOf<string[]>()
+    expectTypeOf(await expected.toArray()).toEqualTypeOf<string[]>()
+
+    // asJSON
+    expectTypeOf(await expectedAsync.toJSON()).toEqualTypeOf<string | null>()
+    expectTypeOf(expected.toJSON()).toEqualTypeOf<string | null>()
+  })
+
+})
+
+

@@ -20,6 +20,10 @@ export abstract class AsyncOptional<T>
     return PresentAsyncOptional.fromPromise(Promise.resolve(undefined))
   }
 
+  static invoke<T>(method: () => Promise<T>): AsyncOptionalOf<T> {
+    return PresentAsyncOptional.fromPromise((async () => method())())
+  }
+
   abstract then<TResult1 = Optional<NonNullable<T>>, TResult2 = never>(
     onfulfilled?:
       | ((value: Optional<NonNullable<T>>) => TResult1 | PromiseLike<TResult1>)
@@ -142,11 +146,11 @@ export abstract class AsyncOptional<T>
 
   abstract get(): Promise<T>
 
-  abstract toJSON(_: string): Promise<T | null>
+  abstract toJSON(): Promise<T | null>
 
   abstract toArray(): Promise<T[]>
 
-  abstract asJSON(_: string): Promise<T | null>
+  abstract asJSON(): Promise<T | null>
 }
 
 export class PresentAsyncOptional<T> extends AsyncOptional<T> {

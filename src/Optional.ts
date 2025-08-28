@@ -46,6 +46,14 @@ export abstract class Optional<T> {
       : new PresentOptional<NonNullable<T>>(value as any)
   }
 
+  static invoke = <T>(method: () => T): OptionalOf<T> => {
+    return Optional.of(method())
+  }
+
+  static invokeAsync = <T>(method: () => Promise<T>): AsyncOptionalOf<T> => {
+    return AsyncOptional.invoke(method)
+  }
+
   /**
    *
    * @remark
@@ -267,7 +275,7 @@ export abstract class Optional<T> {
    * @remark
    * Used with other libraries to allow serialization to JSON without coercing to a string
    */
-  abstract toJSON(_: string): T | null
+  abstract toJSON(): T | null
 
   abstract toArray(): T[]
 
